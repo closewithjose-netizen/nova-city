@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nova</title>
+<meta name="claude:search" content="Nova: ciudad 3D para caminar en primera y tercera persona. Diez edificios con interior, penthouse negro con piscina y helipuerto, robots, pizzería, joyería, banco, hospital, hotel, campo de tiro, lago para pescar y correr, bosque de caza. Compatible con gafas VR por WebXR.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<style>
+@font-face{font-family:Manrope;src:url(vendor/fonts/manrope-latin-wght-normal.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{--ink:#0c1115;--pane:rgba(12,17,21,.78);--line:rgba(255,255,255,.14);--red:#e8502e;--mute:#aab6bd}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:#fff;font:500 15px/1.45 Manrope,system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;text-shadow:0 1px 8px rgba(0,0,0,.45)}
+body.play #hud{display:block}
+#tl{background:rgba(12,17,21,.5);border-radius:12px;padding:12px 16px;position:absolute;left:max(20px,env(safe-area-inset-left));top:18px;max-width:270px}
+#money{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+#goalsbox{margin-top:8px;font-size:13px}
+#goalsbox b{font-weight:600}
+#goals{list-style:none;padding:0;margin-top:4px;color:#e6ecef}
+#goals li{padding:2px 0 2px 14px;position:relative}
+#goals li:before{content:"";position:absolute;left:0;top:10px;width:6px;height:6px;border:1.5px solid #fff;border-radius:50%}
+#map{position:absolute;right:max(20px,env(safe-area-inset-right));top:18px;width:168px;height:168px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:var(--ink)}
+#clock{position:absolute;right:max(20px,env(safe-area-inset-right));top:192px;width:168px;text-align:center;font-size:13px;font-weight:600}
+#prompt{position:absolute;left:50%;bottom:17%;transform:translateX(-50%);display:none;align-items:center;gap:10px;background:var(--pane);padding:9px 16px 9px 9px;border-radius:10px;font-weight:600;text-shadow:none;white-space:nowrap}
+#prompt.on{display:flex}
+#prompt kbd{font:700 14px Manrope;background:#fff;color:var(--ink);border-radius:6px;min-width:28px;height:28px;display:grid;place-items:center}
+#toast{position:absolute;left:50%;top:26px;transform:translate(-50%,-12px);opacity:0;transition:.25s;background:var(--pane);padding:11px 18px;border-radius:10px;max-width:min(520px,60vw);text-align:center;font-weight:600;text-shadow:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#center{position:absolute;left:0;right:0;top:32%;text-align:center;font-size:84px;font-weight:800;letter-spacing:-.02em}
+#timer{position:absolute;left:50%;top:84px;transform:translateX(-50%);display:none;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+#timer.on{display:block}
+#cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;display:none;border:1.5px solid rgba(255,255,255,.9);border-radius:50%}
+#cross:after{content:"";position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px;background:#fff;border-radius:50%}
+#cross.on{display:block}
+#keys{position:absolute;left:max(20px,env(safe-area-inset-left));bottom:18px;font-size:12.5px;color:#e6ecef;background:rgba(14,18,21,.55);padding:7px 12px;border-radius:10px}
+#menu{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,9,11,.35);z-index:5}
+#menu.on{display:flex}
+#mbox{width:min(470px,calc(100vw - 32px));max-height:min(86vh,720px);overflow:auto;background:rgba(12,17,21,.95);border:1px solid var(--line);border-radius:16px;padding:22px}
+#mt{font-size:24px;font-weight:700;letter-spacing:-.01em}
+#mx{color:var(--mute);margin:6px 0 14px;white-space:pre-line}
+#mo{display:grid;gap:8px}
+#mo button{display:flex;justify-content:space-between;align-items:center;gap:14px;text-align:left;background:#222d34;border-radius:10px;padding:12px 14px;font-weight:600;min-height:46px}
+#mo button:hover{background:var(--red)}
+#mo button small{font-size:13px;font-weight:500;color:var(--mute);text-align:right}
+#mo button:hover small{color:#fff}
+#mo .close{background:none;border:1px solid var(--line);justify-content:center}
+#fade{position:fixed;inset:0;background:#05080a;opacity:0;transition:opacity .35s;pointer-events:none;display:grid;place-items:center;font-size:24px;font-weight:600;z-index:4}
+#fade.on{opacity:1}
+#touch{display:none}
+body.play.touch #touch{display:block}
+body.touch #keys{display:none}
+#stick{position:fixed;width:120px;height:120px;border:2px solid rgba(255,255,255,.5);border-radius:50%;display:none;pointer-events:none}
+#stick.on{display:block}
+#nub{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.75)}
+.tb{position:fixed;right:max(18px,env(safe-area-inset-right));min-width:62px;height:62px;padding:0 12px;border-radius:31px;background:var(--pane);border:1px solid var(--line);font-size:13px;font-weight:700;z-index:3}
+#bjump{bottom:26px}#bphone{bottom:26px;right:calc(max(18px,env(safe-area-inset-right)) + 82px)}#bview{bottom:26px;right:calc(max(18px,env(safe-area-inset-right)) + 176px)}
+#bact{bottom:100px;background:#fff;color:var(--ink);display:none}#bact.on{display:block}
+#bfire{bottom:174px;background:var(--red);display:none}#bfire.on{display:block}
+#start{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;justify-content:space-between;padding:max(28px,4vh) max(32px,4vw)}
+#start.gone{display:none}
+#start h1{font-size:clamp(64px,11vw,150px);font-weight:800;letter-spacing:-.055em;line-height:.88;text-shadow:0 2px 40px rgba(0,0,0,.25)}
+#start p{max-width:36ch;font-size:17px;margin-top:14px;text-shadow:0 1px 12px rgba(0,0,0,.6)}
+#row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.big{height:56px;padding:0 28px;border-radius:12px;font-size:17px;font-weight:700;background:#fff;color:var(--ink)}
+.big:hover{background:var(--red);color:#fff}
+.big.vr{background:var(--ink);color:#fff}
+.big.vr:hover{background:#26323a}
+#who{display:flex;align-items:center;gap:4px;background:var(--pane);border-radius:12px;height:56px;padding:0 6px}
+#who button{width:44px;height:44px;font-size:22px;border-radius:8px}#who button:hover{background:rgba(255,255,255,.15)}
+#who span{min-width:104px;text-align:center;font-weight:600}
+#vrn{font-size:13.5px;max-width:52ch;margin-top:12px;text-shadow:0 1px 10px rgba(0,0,0,.8)}
+#cred{background:none;text-decoration:underline;font-size:13px;text-underline-offset:3px;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+#load{position:fixed;inset:0;background:var(--ink);z-index:9;display:flex;flex-direction:column;justify-content:flex-end;padding:max(28px,4vh) max(32px,4vw);transition:opacity .7s}
+#load.gone{opacity:0;pointer-events:none}
+#load b{font-size:clamp(64px,11vw,150px);font-weight:800;letter-spacing:-.055em;line-height:.88}
+#bar{height:3px;background:#263138;margin-top:26px}#bar i{display:block;height:100%;width:0;background:#fff;transition:width .2s}
+#lt{margin-top:12px;color:var(--mute)}
+@media(max-width:760px),(max-height:480px){#map{width:104px;height:104px;top:12px}#clock{top:120px;width:104px;font-size:12px}#tl{top:12px;max-width:190px}#money{font-size:17px}#goalsbox{font-size:11.5px}#toast{top:auto;bottom:26%;max-width:80vw;font-size:13.5px}#start p{font-size:15px}#center{font-size:56px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Ciudad Nova en 3D"></canvas>
+<div id="hud">
+  <div id="tl"><div id="money"></div><div id="goalsbox"><b>Metas: <span id="gcount"></span></b><ul id="goals"></ul></div></div>
+  <canvas id="map" width="336" height="336"></canvas><div id="clock"></div>
+  <div id="cross"></div><div id="center"></div><div id="timer"></div>
+  <div id="prompt"><kbd>E</kbd><span id="ptxt"></span></div><div id="toast" role="status"></div>
+  <div id="keys">WASD caminar · Shift correr · Espacio saltar · E usar · M teléfono · V cámara · G arma</div>
+</div>
+<div id="touch"><div id="stick"><div id="nub"></div></div>
+  <button class="tb" id="bact">Usar</button><button class="tb" id="bfire">Disparar</button><button class="tb" id="bjump">Saltar</button><button class="tb" id="bphone">Teléfono</button><button class="tb" id="bview">Vista</button></div>
+<div id="start"><div><h1>Nova</h1><p>Una ciudad que se atiende sola. Tú vives en lo más alto.</p></div>
+  <div><div id="row"><button class="big" id="go">Entrar a la ciudad</button><button class="big vr" id="govr" hidden>Entrar en VR</button><div id="who"><button id="wp" aria-label="Personaje anterior">‹</button><span>Personaje <span id="wn" style="min-width:0">1</span></span><button id="wx" aria-label="Personaje siguiente">›</button></div></div><p id="vrn"></p><button id="cred">Créditos</button></div></div>
+<div id="menu" role="dialog" aria-modal="true"><div id="mbox"><div id="mt"></div><div id="mx"></div><div id="mo"></div></div></div>
+<div id="fade"><span id="fadet"></span></div>
+<div id="load"><b>Nova</b><div id="bar"><i id="bari"></i></div><div id="lt">Cargando la ciudad…</div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
